@@ -101,4 +101,7 @@ export class User {
 
   @OneToMany('LiveComment', (comment: any) => comment.user)
   live_comments: any[];
+
+  @OneToMany('ServiceQuoteRequest', (quote: any) => quote.customer)
+  quote_requests: any[];
 }

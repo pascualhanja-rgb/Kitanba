@@ -78,6 +78,12 @@ export class ServiceQuoteRequest {
   updated_at: Date;
 
   // Relations - string refs to avoid circular deps in ESM
+  @ManyToOne('User', (user: any) => user.quote_requests, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'customer_id' })
+  customer: any;
+
   @ManyToOne('Store', (store: any) => store.quoteRequests, {
     onDelete: 'SET NULL',
   })

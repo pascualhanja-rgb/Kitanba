@@ -7,7 +7,6 @@ import {
   Delete,
   Body,
   Param,
-  Query,
   UseGuards,
   ParseUUIDPipe,
   ParseIntPipe,
@@ -28,13 +27,6 @@ import {
   UpdatePortfolioItemDto,
 } from './dto/create-portfolio-item.dto.js';
 import { AssignSpecialtiesDto } from './dto/specialty-assign.dto.js';
-import {
-  AcceptQuoteRequestDto,
-  ProviderQuoteRequestDto,
-  QuoteStateChangeDto,
-  UpdateServiceQuoteRequestDto,
-  ListQuoteRequestsQueryDto,
-} from './dto/create-quote-request.dto.js';
 
 @ApiTags('Professional Specialties (Vendor)')
 @Controller('stores')
@@ -151,72 +143,5 @@ export class ProfessionalSpecialtiesVendorController {
     @CurrentUser() user: User,
   ) {
     return this.service.deletePortfolioItem(storeId, user.id, portfolioId, true);
-  }
-
-  // -------------------------------------------------------------------------
-  // Received quote requests (own store)
-  // -------------------------------------------------------------------------
-
-  @Get('service-quote-requests/store/:storeId')
-  @ApiOperation({ summary: 'Orçamentos recebidos pela loja' })
-  @ApiResponse({ status: 200, description: 'Lista paginada de orçamentos' })
-  @ApiResponse({ status: 403, description: 'Loja não pertence ao vendedor' })
-  @ApiResponse({ status: 404, description: 'Loja não encontrada' })
-  async getStoreQuoteRequests(
-    @Param('storeId', ParseUUIDPipe) storeId: string,
-    @Query() query: ListQuoteRequestsQueryDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.service.getQuoteRequestsByStore(storeId, user.id, query);
-  }
-
-  @Get('service-quote-requests/:id')
-  @ApiOperation({ summary: 'Detalhes do orçamento recebido' })
-  @ApiResponse({ status: 200, description: 'Detalhes do orçamento' })
-  @ApiResponse({ status: 403, description: 'Pedido não pertence à loja' })
-  @ApiResponse({ status: 404, description: 'Pedido não encontrado' })
-  async getQuoteRequestVendor(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-  ) {
-    return this.service.getQuoteRequestById(id, user.id);
-  }
-
-  @Post('service-quote-requests/:id/quote')
-  @ApiOperation({ summary: 'Enviar proposta de orçamento' })
-  @ApiResponse({ status: 200, description: 'Proposta enviada' })
-  @ApiResponse({ status: 400, description: 'Pedido não está pending' })
-  @ApiResponse({ status: 403, description: 'Loja não é a responsável' })
-  async providerSubmitQuote(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ProviderQuoteRequestDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.service.providerSubmitQuote(id, user.id, dto);
-  }
-
-  @Patch('service-quote-requests/:id')
-  @ApiOperation({ summary: 'Atualizar estado/agendamento do orçamento' })
-  @ApiResponse({ status: 200, description: 'Orçamento atualizado' })
-  @ApiResponse({ status: 403, description: 'Loja não é a responsável' })
-  async updateQuoteRequestVendor(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateServiceQuoteRequestDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.service.updateQuoteRequest(id, user.id, dto);
-  }
-
-  @Post('service-quote-requests/:id/state')
-  @ApiOperation({ summary: 'Iniciar ou completar orçamento' })
-  @ApiResponse({ status: 200, description: 'Estado atualizado' })
-  @ApiResponse({ status: 400, description: 'Estado inválido' })
-  @ApiResponse({ status: 403, description: 'Loja não é a responsável' })
-  async changeQuoteStateVendor(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: QuoteStateChangeDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.service.changeQuoteState(id, user.id, dto);
   }
 }

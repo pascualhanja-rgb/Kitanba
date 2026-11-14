@@ -96,7 +96,7 @@ import { ServiceQuoteRequest } from './professional-specialties/entities/service
 import { ProfessionalSpecialtiesModule } from './professional-specialties/professional-specialties.module.js';
 import { ProfessionalSpecialtiesStoreModule } from './professional-specialties/professional-specialties-store.module.js';
 import { ProfessionalSpecialtiesPublicModule } from './professional-specialties/professional-specialties-public.module.js';
-import { ServiceQuoteRequestsClientModule } from './professional-specialties/service-quote-requests-client.module.js';
+import { ServiceQuoteRequestsModule } from './professional-specialties/service-quote-requests.module.js';
 import { ProfessionalSpecialtiesVendorModule } from './professional-specialties/professional-specialties-vendor.module.js';
 
 @Module({
@@ -233,7 +233,7 @@ import { ProfessionalSpecialtiesVendorModule } from './professional-specialties/
     ProfessionalSpecialtiesModule,
     ProfessionalSpecialtiesStoreModule,
     ProfessionalSpecialtiesPublicModule,
-    ServiceQuoteRequestsClientModule,
+    ServiceQuoteRequestsModule,
     ProfessionalSpecialtiesVendorModule,
   ],
   providers: [

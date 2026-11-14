@@ -426,7 +426,7 @@ export class ProfessionalSpecialtiesService {
 
     const [items, total] = await this.quoteRequestRepository.findAndCount({
       where,
-      relations: ['store', 'specialty'],
+      relations: ['store', 'specialty', 'customer'],
       skip: (page - 1) * limit,
       take: limit,
       order: { created_at: 'DESC' },
@@ -443,7 +443,7 @@ export class ProfessionalSpecialtiesService {
   async getQuoteRequestById(id: string, userId?: string) {
     const quote = await this.quoteRequestRepository.findOne({
       where: { id },
-      relations: ['store', 'specialty'],
+      relations: ['store', 'specialty', 'customer'],
     });
 
     if (!quote) {
@@ -493,7 +493,7 @@ export class ProfessionalSpecialtiesService {
 
     const [items, total] = await this.quoteRequestRepository.findAndCount({
       where,
-      relations: ['store', 'specialty'],
+      relations: ['store', 'specialty', 'customer'],
       skip: (page - 1) * limit,
       take: limit,
       order: { created_at: 'DESC' },
@@ -583,8 +583,9 @@ export class ProfessionalSpecialtiesService {
 
   async acceptQuoteRequest(id: string, userId: string, dto: AcceptQuoteRequestDto) {
     const quote = await this.getAccessibleQuote(id, userId);
+    const isAdmin = await this.isUserAdmin(userId);
 
-    if (quote.customer_id !== userId) {
+    if (!isAdmin && quote.customer_id !== userId) {
       throw new ForbiddenException(
         'Só o cliente que criou o pedido pode aceitar o orçamento',
       );
@@ -617,8 +618,9 @@ export class ProfessionalSpecialtiesService {
 
   async rejectQuoteRequest(id: string, userId: string, dto: RejectQuoteRequestDto) {
     const quote = await this.getAccessibleQuote(id, userId);
+    const isAdmin = await this.isUserAdmin(userId);
 
-    if (quote.customer_id !== userId) {
+    if (!isAdmin && quote.customer_id !== userId) {
       throw new ForbiddenException(
         'Só o cliente que criou o pedido pode recusar o orçamento',
       );
@@ -642,6 +644,7 @@ export class ProfessionalSpecialtiesService {
     return {
       id: quote.id,
       status: quote.status,
+      admin_or_provider_notes: quote.admin_or_provider_notes,
       message: 'Orçamento recusado pelo cliente',
     };
   }
@@ -763,7 +766,7 @@ export class ProfessionalSpecialtiesService {
   private async getAccessibleQuote(id: string, userId: string) {
     const quote = await this.quoteRequestRepository.findOne({
       where: { id },
-      relations: ['store', 'specialty'],
+      relations: ['store', 'specialty', 'customer'],
     });
 
     if (!quote) {
@@ -817,12 +820,20 @@ export class ProfessionalSpecialtiesService {
   }
 
   private toQuoteResponse(quote: ServiceQuoteRequest) {
+    const customer = quote.customer as User | undefined;
     const store = quote.store as StoreWithOwner | undefined;
     const specialty = quote.specialty as ProfessionalSpecialty | undefined;
 
     return {
       id: quote.id,
-      customer: null,
+      customer: customer
+        ? {
+            id: customer.id,
+            name: customer.name,
+            email: customer.email,
+            phone: customer.phone,
+          }
+        : null,
       store: store
         ? {
             id: store.id,

@@ -433,7 +433,7 @@ export class ProfessionalSpecialtiesService {
     });
 
     return {
-      data: items.map(this.toQuoteResponse),
+      data: items.map((item) => this.toQuoteResponse(item)),
       total,
       page,
       limit,
@@ -500,7 +500,7 @@ export class ProfessionalSpecialtiesService {
     });
 
     return {
-      data: items.map(this.toQuoteResponse),
+      data: items.map((item) => this.toQuoteResponse(item)),
       total,
       page,
       limit,

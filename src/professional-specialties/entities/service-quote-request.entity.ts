@@ -62,11 +62,12 @@ export class ServiceQuoteRequest {
   @Column({ type: 'text', nullable: true })
   admin_or_provider_notes: string | null;
 
+  // Colunas date/time do PostgreSQL são hidratadas como string pelo TypeORM
   @Column({ type: 'date', nullable: true })
-  scheduled_date: Date | null;
+  scheduled_date: string | null;
 
   @Column({ type: 'time', nullable: true })
-  scheduled_time: Date | null;
+  scheduled_time: string | null;
 
   @Column({ type: 'text', nullable: true })
   reject_reason: string | null;

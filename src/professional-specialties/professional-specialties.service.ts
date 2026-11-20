@@ -566,13 +566,11 @@ export class ProfessionalSpecialtiesService {
     }
 
     if (dto.scheduled_date) {
-      update.scheduled_date = new Date(dto.scheduled_date);
+      update.scheduled_date = dto.scheduled_date;
     }
 
     if (dto.scheduled_time) {
-      update.scheduled_time = new Date(
-        `1970-01-01T${dto.scheduled_time}:00Z`,
-      );
+      update.scheduled_time = dto.scheduled_time;
     }
 
     Object.assign(quote, update);
@@ -598,20 +596,16 @@ export class ProfessionalSpecialtiesService {
     }
 
     quote.status = 'accepted';
-    quote.scheduled_date = new Date(dto.scheduled_date);
-    quote.scheduled_time = new Date(
-      `1970-01-01T${dto.scheduled_time}:00Z`,
-    );
+    quote.scheduled_date = dto.scheduled_date;
+    quote.scheduled_time = dto.scheduled_time;
 
     await this.quoteRequestRepository.save(quote);
 
     return {
       id: quote.id,
       status: quote.status,
-      scheduled_date: quote.scheduled_date?.toISOString().slice(0, 10),
-      scheduled_time: quote.scheduled_time
-        ? quote.scheduled_time.toTimeString().slice(0, 5)
-        : null,
+      scheduled_date: this.formatDateOnly(quote.scheduled_date),
+      scheduled_time: this.formatTimeOnly(quote.scheduled_time),
       message: 'Orçamento aceite e agendado com sucesso',
     };
   }
@@ -805,13 +799,11 @@ export class ProfessionalSpecialtiesService {
     }
 
     if (dto.scheduled_date) {
-      quote.scheduled_date = new Date(dto.scheduled_date);
+      quote.scheduled_date = dto.scheduled_date;
     }
 
     if (dto.scheduled_time) {
-      quote.scheduled_time = new Date(
-        `1970-01-01T${dto.scheduled_time}:00Z`,
-      );
+      quote.scheduled_time = dto.scheduled_time;
     }
 
     await this.quoteRequestRepository.save(quote);
@@ -858,13 +850,39 @@ export class ProfessionalSpecialtiesService {
       status: quote.status,
       proposed_price: quote.proposed_price,
       admin_or_provider_notes: quote.admin_or_provider_notes,
-      scheduled_date: quote.scheduled_date
-        ? quote.scheduled_date.toISOString().slice(0, 10)
-        : null,
-      scheduled_time: quote.scheduled_time
-        ? quote.scheduled_time.toTimeString().slice(0, 5)
-        : null,
+      scheduled_date: this.formatDateOnly(quote.scheduled_date),
+      scheduled_time: this.formatTimeOnly(quote.scheduled_time),
       created_at: quote.created_at,
     };
+  }
+
+  // Colunas date/time podem chegar como string (valores hidratados pelo
+  // TypeORM) ou como Date (valores recém-atribuídos antes de persistir).
+  private formatDateOnly(value: string | Date | null | undefined): string | null {
+    if (!value) {
+      return null;
+    }
+
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime())
+        ? null
+        : value.toISOString().slice(0, 10);
+    }
+
+    return value.slice(0, 10);
+  }
+
+  private formatTimeOnly(value: string | Date | null | undefined): string | null {
+    if (!value) {
+      return null;
+    }
+
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime())
+        ? null
+        : value.toTimeString().slice(0, 5);
+    }
+
+    return value.slice(0, 5);
   }
 }

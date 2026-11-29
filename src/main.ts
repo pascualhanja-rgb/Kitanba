@@ -119,6 +119,7 @@ async function bootstrap() {
   const port = Number(process.env.PORT || process.env.APP_PORT || 3000);
   await app.listen(port, '0.0.0.0');
 
+  
   // O proxy do Render fecha ligações idle aos 60s; manter keep-alive abaixo disso
   // evita 502 intermitentes em clientes móveis.
   const server = app.getHttpServer();

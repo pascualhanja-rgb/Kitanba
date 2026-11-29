@@ -72,4 +72,5 @@ export class ProductVariantsController {
   ) {
     return this.productsService.deactivateVariant(id, user.id);
   }
+  
 }

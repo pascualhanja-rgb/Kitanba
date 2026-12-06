@@ -60,6 +60,13 @@ export class ChatController {
     return this.chatService.getMyRooms(user.id, user.user_type);
   }
 
+  @Get('unread')
+  @ApiOperation({ summary: 'Contador de mensagens não lidas (badge)' })
+  @ApiResponse({ status: 200, description: 'Total e não lidas por sala' })
+  async getUnread(@CurrentUser() user: User) {
+    return this.chatService.getUnreadSummary(user.id, user.user_type);
+  }
+
   @Get('rooms/:roomId/messages')
   @ApiOperation({ summary: 'Listar mensagens de uma sala (com paginação)' })
   @ApiQuery({ name: 'page', required: false })

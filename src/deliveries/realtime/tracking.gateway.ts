@@ -12,6 +12,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { User } from '../../users/entities/user.entity.js';
+import { Store } from '../../stores/entities/store.entity.js';
 import { CallLog } from '../../calls/entities/call-log.entity.js';
 import { RealtimeService } from './realtime.service.js';
 import { ChatService } from '../../chat/chat.service.js';
@@ -32,6 +33,8 @@ export class TrackingGateway
     private readonly jwtService: JwtService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(Store)
+    private readonly storeRepository: Repository<Store>,
     private readonly realtimeService: RealtimeService,
     @Inject(forwardRef(() => ChatService))
     private readonly chatService: ChatService,
@@ -71,8 +74,20 @@ export class TrackingGateway
         user_type: user.user_type,
       };
 
-      // Sala pessoal (notificações futuras)
+      // Sala pessoal (badges, notificações e chamadas)
       client.join(`user:${user.id}`);
+
+      // Sala(s) da loja: vendedor recebe novos pedidos/mensagens sem
+      // precisar de abrir cada conversa ou pedido
+      if (user.user_type === 'seller') {
+        const stores = await this.storeRepository.find({
+          where: { owner_id: user.id },
+          select: ['id'],
+        });
+        for (const store of stores) {
+          client.join(`store:${store.id}`);
+        }
+      }
 
       this.logger.debug(`Cliente conectado: ${user.id}`);
     } catch (error) {
@@ -137,6 +152,36 @@ export class TrackingGateway
   handleLiveUnsubscribe(client: Socket, liveId: string) {
     client.leave(`live:${liveId}`);
     return { event: 'unsubscribed', data: { room: `live:${liveId}` } };
+  }
+
+  /**
+   * Entrar na sala da loja (badges de novos pedidos/mensagens) — só o dono
+   */
+  @SubscribeMessage('store:subscribe')
+  async handleStoreSubscribe(client: Socket, storeId: string) {
+    const user = (client as any).data.user;
+    if (!user) return { event: 'error', data: { message: 'Não autenticado' } };
+
+    const store = await this.storeRepository.findOne({
+      where: { id: storeId },
+      select: ['id', 'owner_id'],
+    });
+
+    if (!store || store.owner_id !== user.id) {
+      return { event: 'error', data: { message: 'Sem permissão para esta loja' } };
+    }
+
+    client.join(`store:${storeId}`);
+    return { event: 'subscribed', data: { room: `store:${storeId}` } };
+  }
+
+  /**
+   * Sair da sala da loja
+   */
+  @SubscribeMessage('store:unsubscribe')
+  handleStoreUnsubscribe(client: Socket, storeId: string) {
+    client.leave(`store:${storeId}`);
+    return { event: 'unsubscribed', data: { room: `store:${storeId}` } };
   }
 
   /**

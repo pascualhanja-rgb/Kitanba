@@ -1,25 +1,50 @@
 import {
   IsString,
-  IsNumber,
   IsNotEmpty,
   IsOptional,
   IsUUID,
   MaxLength,
   IsUrl,
   IsDateString,
+  Matches,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+/**
+ * O frontend envia por vezes "" em campos opcionais. Converter para undefined
+ * faz com que @IsOptional() os ignore em vez de falhar em @IsUUID()/@IsUrl().
+ */
+const emptyToUndefined = ({ value }: { value: unknown }) =>
+  value === '' || value === null ? undefined : value;
+
+/** Aceita UUID (schema com UUID) ou ID numérico (schema com SERIAL). */
+const normalizeAdPlanId = ({ value }: { value: unknown }) =>
+  typeof value === 'number'
+    ? String(value)
+    : typeof value === 'string'
+      ? value.trim()
+      : value;
+
 export class CreateAdvertisementDto {
-  @ApiProperty({ example: 1, description: 'ID do plano de publicidade' })
-  @IsNumber()
+  @ApiProperty({
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'ID do plano de publicidade (UUID ou ID numérico)',
+  })
+  @Transform(normalizeAdPlanId)
+  @IsString()
   @IsNotEmpty()
-  ad_plan_id: number;
+  @Matches(
+    /^(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
+    { message: 'ad_plan_id deve ser um UUID ou um ID numérico válido' },
+  )
+  ad_plan_id!: string;
 
   @ApiPropertyOptional({
     example: '550e8400-e29b-41d4-a716-446655440000',
     description: 'ID do produto associado (opcional)',
   })
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsUUID()
   product_id?: string;
@@ -31,12 +56,13 @@ export class CreateAdvertisementDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(150)
-  title: string;
+  title!: string;
 
   @ApiPropertyOptional({
     example: 'https://example.com/ad-banner.jpg',
     description: 'URL da mídia (imagem JPG/PNG, vídeo MP4, panfleto)',
   })
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsUrl({}, { message: 'media_url deve ser uma URL válida' })
   media_url?: string;
@@ -45,6 +71,7 @@ export class CreateAdvertisementDto {
     example: 'https://example.com/promocao',
     description: 'URL de destino ao clicar no anúncio',
   })
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsUrl({}, { message: 'target_url deve ser uma URL válida' })
   target_url?: string;
@@ -55,5 +82,5 @@ export class CreateAdvertisementDto {
   })
   @IsDateString({}, { message: 'start_date deve ser uma data válida em formato ISO 8601' })
   @IsNotEmpty()
-  start_date: string;
+  start_date!: string;
 }

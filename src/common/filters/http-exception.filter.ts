@@ -19,6 +19,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Erro interno do servidor';
+    // Campos extra da resposta da exceção (ex.: { error: 'Bad Request' }),
+    // para o frontend conseguir interpretar os erros de validação.
+    let extra: Record<string, unknown> = {};
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -26,8 +29,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
-      } else if (typeof exceptionResponse === 'object') {
-        message = (exceptionResponse as any).message || exception.message;
+      } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
+        const {
+          statusCode: _statusCode,
+          message: responseMessage,
+          stack: _stack,
+          ...rest
+        } = exceptionResponse as Record<string, any>;
+        message = responseMessage || exception.message;
+        extra = rest;
       }
     }
 
@@ -39,6 +49,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     // Segurança: Nunca expor stack trace ou detalhes internos ao cliente
     const errorResponse = {
+      ...extra,
       statusCode: status,
       message: Array.isArray(message) ? message : [message],
       timestamp: new Date().toISOString(),

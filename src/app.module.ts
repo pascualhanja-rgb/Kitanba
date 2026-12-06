@@ -35,6 +35,7 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { RealEstateModule } from './real-estate/real-estate.module.js';
 import { InstallmentsModule } from './installments/installments.module.js';
 import { CallsModule } from './calls/calls.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 import { ThrottlerGuardImpl } from './common/guards/throttler.guard.js';
 
@@ -85,6 +86,7 @@ import { ServiceBooking } from './bookings/entities/service-booking.entity.js';
 import { RealEstateDetail } from './real-estate/entities/real-estate-detail.entity.js';
 import { Installment } from './installments/entities/installment.entity.js';
 import { CallLog } from './calls/entities/call-log.entity.js';
+import { DeviceToken } from './notifications/entities/device-token.entity.js';
 
 // Novos recursos de serviços profissionais
 import { ProfessionalSpecialty } from './professional-specialties/entities/professional-specialty.entity.js';
@@ -144,6 +146,7 @@ import { ProfessionalSpecialtiesVendorModule } from './professional-specialties/
           RealEstateDetail,
           Installment,
           CallLog,
+          DeviceToken,
           // Serviços profissionais
           ProfessionalSpecialty, ProviderSpecialty,
             ProviderPortfolioItem, ServiceQuoteRequest,
@@ -228,6 +231,7 @@ import { ProfessionalSpecialtiesVendorModule } from './professional-specialties/
     BookingsModule,
     RealEstateModule,
     InstallmentsModule,
+    NotificationsModule,
     CallsModule,
     // Novos recursos de serviços profissionais
     ProfessionalSpecialtiesModule,

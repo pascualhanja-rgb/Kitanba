@@ -49,6 +49,13 @@ export class Order {
   @Column({ type: 'varchar', length: 30, default: 'pending' })
   status: string;
 
+  // Controlo de "não vistos" pela loja (badge de novos pedidos)
+  @Column({ type: 'boolean', default: false })
+  is_seen_by_store: boolean;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  seen_by_store_at: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
 

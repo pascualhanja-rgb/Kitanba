@@ -7,8 +7,9 @@ import {
 
 @Entity('ad_pricing_plans')
 export class AdPricingPlan {
+  // UUID no schema de produção; tolera ID numérico (schema.sql usa SERIAL).
   @PrimaryGeneratedColumn()
-  id: number;
+  id: string | number;
 
   @Column({ type: 'varchar', length: 1000 })
   name: string;

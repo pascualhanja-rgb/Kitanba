@@ -9,12 +9,14 @@ import { User } from '../users/entities/user.entity.js';
 import { Store } from '../stores/entities/store.entity.js';
 import { RedisModule } from '../common/redis/redis.module.js';
 import { DeliveriesModule } from '../deliveries/deliveries.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([ChatRoom, Message, User, Store]),
     RedisModule,
     forwardRef(() => DeliveriesModule),
+    NotificationsModule,
   ],
   controllers: [ChatController],
   providers: [ChatService],

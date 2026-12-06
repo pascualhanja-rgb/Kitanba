@@ -94,6 +94,36 @@ export class OrdersController {
     return this.ordersService.findByStore(storeId, page ? Number(page) : 1, limit ? Number(limit) : 20, status);
   }
 
+  @Get('store/unread-count')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('seller')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Contador de pedidos não vistos (badge da loja)' })
+  async getStoreUnreadCount(@CurrentUser() user: any) {
+    return this.ordersService.getStoreUnreadCount(user.id);
+  }
+
+  @Patch('store/seen')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('seller')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Marcar todos os pedidos da loja como vistos' })
+  async markStoreOrdersSeen(@CurrentUser() user: any) {
+    return this.ordersService.markStoreOrdersSeen(user.id);
+  }
+
+  @Patch(':id/seen')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('seller', 'admin')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Marcar um pedido como visto (ao abrir)' })
+  async markOrderSeen(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.ordersService.markOrderSeen(id, user.id, user.user_type);
+  }
+
   @Patch(':id/confirm')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('seller', 'admin')

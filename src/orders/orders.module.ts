@@ -11,6 +11,8 @@ import { Store } from '../stores/entities/store.entity.js';
 import { CampaignProduct } from '../promotions/entities/campaign-product.entity.js';
 import { Delivery } from '../deliveries/entities/delivery.entity.js';
 import { RedisModule } from '../common/redis/redis.module.js';
+import { DeliveriesModule } from '../deliveries/deliveries.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { RedisModule } from '../common/redis/redis.module.js';
       Delivery,
     ]),
     RedisModule,
+    DeliveriesModule,
+    NotificationsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

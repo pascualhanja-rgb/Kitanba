@@ -18,6 +18,8 @@ import { PromotionalCampaign } from '../promotions/entities/promotional-campaign
 import { Delivery } from '../deliveries/entities/delivery.entity.js';
 import { RedisService } from '../common/redis/redis.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
+import { RealtimeService } from '../deliveries/realtime/realtime.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
 export class OrdersService {
@@ -40,6 +42,8 @@ export class OrdersService {
     private readonly deliveryRepository: Repository<Delivery>,
     private readonly redisService: RedisService,
     private readonly dataSource: DataSource,
+    private readonly realtimeService: RealtimeService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -148,7 +152,7 @@ export class OrdersService {
     const promoPrices = await this.getActivePromotionalPrice(productIds);
 
     // 4. Calcular valores e validar estoque (transação)
-    return this.dataSource.transaction(async (manager) => {
+    const createdOrder = await this.dataSource.transaction(async (manager) => {
       let subtotal = 0;
       const orderItems: OrderItem[] = [];
 
@@ -276,6 +280,117 @@ export class OrdersService {
         })),
       };
     });
+
+    // Tempo real + push para a loja (badge de novos pedidos)
+    await this.notifyStoreNewOrder(store, createdOrder);
+
+    return createdOrder;
+  }
+
+  /**
+   * Notificar a loja de um novo pedido (Socket.io + push)
+   */
+  private async notifyStoreNewOrder(store: Store, order: any): Promise<void> {
+    try {
+      const unreadCount = await this.countStoreUnseenOrders(store.id);
+      const payload = {
+        order_id: order.id,
+        order_number: order.order_number,
+        customer_id: order.customer_id,
+        total_amount: order.total_amount,
+        created_at: order.created_at,
+        unread_count: unreadCount,
+      };
+
+      this.realtimeService.emitToRoom(`store:${store.id}`, 'new_order', payload);
+      this.realtimeService.emitToRoom(`store:${store.id}`, 'unread_updated', {
+        type: 'order',
+        unread_count: unreadCount,
+      });
+
+      if (store.owner_id) {
+        void this.notificationsService
+          .sendNewOrder(store.owner_id, payload)
+          .catch((error: Error) =>
+            this.logger.warn(`Push de novo pedido falhou: ${error.message}`),
+          );
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Falha ao notificar novo pedido ${order?.order_number}: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  private countStoreUnseenOrders(storeId: string): Promise<number> {
+    return this.orderRepository.count({
+      where: { store_id: storeId, is_seen_by_store: false },
+    });
+  }
+
+  /**
+   * Contador de pedidos não vistos pela loja (badge)
+   */
+  async getStoreUnreadCount(userId: string) {
+    const storeId = await this.resolveStoreId(userId);
+    const unreadCount = await this.countStoreUnseenOrders(storeId);
+
+    return { store_id: storeId, unread_count: unreadCount };
+  }
+
+  /**
+   * Marcar todos os pedidos da loja como vistos (ao abrir a lista)
+   */
+  async markStoreOrdersSeen(userId: string) {
+    const storeId = await this.resolveStoreId(userId);
+
+    await this.orderRepository.update(
+      { store_id: storeId, is_seen_by_store: false },
+      { is_seen_by_store: true, seen_by_store_at: new Date() },
+    );
+
+    this.realtimeService.emitToRoom(`store:${storeId}`, 'unread_updated', {
+      type: 'order',
+      unread_count: 0,
+    });
+
+    return { store_id: storeId, unread_count: 0 };
+  }
+
+  /**
+   * Marcar um pedido como visto (ao abrir o pedido)
+   */
+  async markOrderSeen(orderId: string, userId: string, userType: string) {
+    const order = await this.orderRepository.findOne({
+      where: { id: orderId },
+      relations: ['store'],
+    });
+
+    if (!order) {
+      throw new NotFoundException('Pedido não encontrado');
+    }
+
+    const isOwner = (order.store as any)?.owner_id === userId;
+    if (!isOwner && userType !== 'admin') {
+      throw new ForbiddenException('Sem permissão para marcar este pedido');
+    }
+
+    if (!order.is_seen_by_store) {
+      order.is_seen_by_store = true;
+      order.seen_by_store_at = new Date();
+      await this.orderRepository.update(order.id, {
+        is_seen_by_store: true,
+        seen_by_store_at: order.seen_by_store_at,
+      });
+    }
+
+    const unreadCount = await this.countStoreUnseenOrders(order.store_id);
+    this.realtimeService.emitToRoom(`store:${order.store_id}`, 'unread_updated', {
+      type: 'order',
+      unread_count: unreadCount,
+    });
+
+    return { order_id: order.id, unread_count: unreadCount };
   }
 
   /**
@@ -466,6 +581,23 @@ export class OrdersService {
 
     if (!isOwner && !isCustomer && userType !== 'admin') {
       throw new ForbiddenException('Sem permissão para ver este pedido');
+    }
+
+    // Abrir o pedido na loja marca-o como visto (limpa o badge)
+    if (isOwner && !order.is_seen_by_store) {
+      order.is_seen_by_store = true;
+      order.seen_by_store_at = new Date();
+      await this.orderRepository.update(order.id, {
+        is_seen_by_store: true,
+        seen_by_store_at: order.seen_by_store_at,
+      });
+
+      const unreadCount = await this.countStoreUnseenOrders(order.store_id);
+      this.realtimeService.emitToRoom(
+        `store:${order.store_id}`,
+        'unread_updated',
+        { type: 'order', unread_count: unreadCount },
+      );
     }
 
     return order;

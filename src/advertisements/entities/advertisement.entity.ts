@@ -16,8 +16,9 @@ export class Advertisement {
   @Column({ type: 'uuid' })
   store_id: string;
 
+  // UUID no schema de produção; tolera ID numérico (schema.sql usa SERIAL).
   @Column({ type: 'int' })
-  ad_plan_id: number;
+  ad_plan_id: string | number;
 
   @Column({ type: 'uuid', nullable: true })
   product_id: string;

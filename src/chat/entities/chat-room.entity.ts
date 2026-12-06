@@ -34,6 +34,23 @@ export class ChatRoom {
   @Column({ type: 'boolean', default: false })
   is_following: boolean;
 
+  // Resumo da conversa (lista de chats sem carregar todas as mensagens)
+  @Column({ type: 'text', nullable: true })
+  last_message_text: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  last_message_at: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  last_sender_id: string | null;
+
+  // Contadores de não lidas (a conversa tem 2 participantes: cliente e loja)
+  @Column({ type: 'int', default: 0 })
+  customer_unread_count: number;
+
+  @Column({ type: 'int', default: 0 })
+  store_unread_count: number;
+
   // Relations - string refs to avoid circular deps in ESM
   @ManyToOne('User', { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'customer_id' })

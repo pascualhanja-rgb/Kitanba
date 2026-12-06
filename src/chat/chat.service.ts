@@ -15,6 +15,7 @@ import { Store } from '../stores/entities/store.entity.js';
 import { RedisService } from '../common/redis/redis.service.js';
 import { sanitizeHtml } from '../common/utils/sanitize.util.js';
 import { RealtimeService } from '../deliveries/realtime/realtime.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
 export class ChatService {
@@ -32,6 +33,7 @@ export class ChatService {
     private readonly storeRepository: Repository<Store>,
     private readonly redisService: RedisService,
     private readonly realtimeService: RealtimeService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -132,11 +134,73 @@ export class ChatService {
     await this.redisService.del(`chat:room:${roomId}:messages`);
     await this.redisService.del(`chat:room:${roomId}:messages:1`);
 
+    const store = room.store as Store;
+    const preview = (
+      sanitizedContent ||
+      (mediaUrl ? '[Imagem]' : '') ||
+      (documentUrl ? '[Documento]' : '')
+    ).slice(0, 120);
+
+    // Resumo da conversa + contador de não lidas do destinatário
+    await this.roomRepository.update(roomId, {
+      last_message_text: preview,
+      last_message_at: new Date(),
+      last_sender_id: senderId,
+    });
+    await this.roomRepository.increment(
+      { id: roomId },
+      isCustomer ? 'store_unread_count' : 'customer_unread_count',
+      1,
+    );
+
+    const recipientId = isCustomer ? store?.owner_id : room.customer_id;
+    const unreadCount = isCustomer
+      ? Number(room.store_unread_count ?? 0) + 1
+      : Number(room.customer_unread_count ?? 0) + 1;
+    const totalUnread = await this.countUnread(
+      recipientId,
+      isCustomer ? 'seller' : 'customer',
+    );
+
     // Tempo real: notificar cliente e vendedor conectados à sala (sem reload)
     this.realtimeService.emitChatMessage(roomId, {
       ...saved,
       sender: { id: senderId },
     });
+
+    // Tempo real: sala da loja (vendedor) ou sala pessoal (cliente), para
+    // atualizar badges/lista de conversas mesmo fora da sala
+    const targetRoom = isCustomer
+      ? `store:${room.store_id}`
+      : `user:${room.customer_id}`;
+
+    this.realtimeService.emitToRoom(targetRoom, 'new_message', {
+      room_id: roomId,
+      store_id: room.store_id,
+      message: saved,
+      unread_count: unreadCount,
+    });
+
+    this.realtimeService.emitToRoom(targetRoom, 'unread_updated', {
+      type: 'chat',
+      room_id: roomId,
+      unread_count: unreadCount,
+      total_unread: totalUnread,
+    });
+
+    // Push quando a app está fechada/em segundo plano
+    if (recipientId) {
+      void this.notificationsService
+        .sendChatMessage(recipientId, {
+          room_id: roomId,
+          store_id: room.store_id,
+          title: isCustomer ? store?.name || 'Nova mensagem' : 'Nova mensagem',
+          body: preview || 'Nova mensagem',
+        })
+        .catch((error: Error) =>
+          this.logger.warn(`Push de chat falhou: ${error.message}`),
+        );
+    }
 
     this.logger.log(
       `Mensagem enviada na sala ${roomId} por ${senderId}`,
@@ -254,15 +318,12 @@ export class ChatService {
       throw new NotFoundException('Sala não encontrada');
     }
 
-    // Marcar como lidas as mensagens que NÃO são do utilizador
-    await this.messageRepository.update(
-      {
-        room_id: roomId,
-        sender_id: LessThan(userId) as any, // Mensagens de outros
-        is_read: false,
-      },
-      { is_read: true },
-    );
+    const isCustomer = room.customer_id === userId;
+    const isStoreOwner = (room.store as Store)?.owner_id === userId;
+
+    if (!isCustomer && !isStoreOwner) {
+      throw new ForbiddenException('Sem permissão para marcar esta sala como lida');
+    }
 
     // Marcar todas as mensagens de outros utilizadores como lidas
     await this.messageRepository
@@ -274,13 +335,105 @@ export class ChatService {
       .andWhere('is_read = false')
       .execute();
 
+    // Zerar o contador de não lidas do leitor
+    await this.roomRepository.update(
+      roomId,
+      isCustomer ? { customer_unread_count: 0 } : { store_unread_count: 0 },
+    );
+
+    const totalUnread = await this.countUnread(
+      userId,
+      isCustomer ? 'customer' : 'seller',
+    );
+
     // Tempo real: avisar a sala para limpar badges de "não lidas"
     this.realtimeService.emitChatRead(roomId, {
       room_id: roomId,
       reader_id: userId,
     });
+    this.realtimeService.emitToRoom(
+      isCustomer ? `user:${userId}` : `store:${room.store_id}`,
+      'unread_updated',
+      {
+        type: 'chat',
+        room_id: roomId,
+        unread_count: 0,
+        total_unread: totalUnread,
+      },
+    );
 
-    return { message: 'Mensagens marcadas como lidas' };
+    return {
+      message: 'Mensagens marcadas como lidas',
+      unread_count: 0,
+      total_unread: totalUnread,
+    };
+  }
+
+  /**
+   * Total de não lidas do utilizador (badge global) e por sala
+   */
+  async getUnreadSummary(userId: string, userType: string) {
+    const isCustomer = userType === 'customer';
+    const unreadColumn = isCustomer
+      ? 'room.customer_unread_count'
+      : 'room.store_unread_count';
+
+    const query = this.roomRepository
+      .createQueryBuilder('room')
+      .select('room.id', 'room_id')
+      .addSelect(unreadColumn, 'unread_count')
+      .where(
+        isCustomer
+          ? 'room.customer_id = :userId'
+          : 'room.store_id IN (SELECT id FROM stores WHERE owner_id = :userId)',
+        { userId },
+      )
+      .andWhere(`${unreadColumn} > 0`)
+      .orderBy('room.last_message_at', 'DESC', 'NULLS LAST');
+
+    const rows = await query.getRawMany<{
+      room_id: string;
+      unread_count: string;
+    }>();
+
+    const rooms = rows.map((row) => ({
+      room_id: row.room_id,
+      unread_count: Number(row.unread_count),
+    }));
+
+    return {
+      total_unread: rooms.reduce((sum, room) => sum + room.unread_count, 0),
+      rooms,
+    };
+  }
+
+  /**
+   * Somar os contadores de não lidas de um participante
+   */
+  private async countUnread(
+    userId: string | undefined,
+    role: 'customer' | 'seller',
+  ): Promise<number> {
+    if (!userId) return 0;
+
+    const query = this.roomRepository.createQueryBuilder('room').select(
+      role === 'customer'
+        ? 'COALESCE(SUM(room.customer_unread_count), 0)'
+        : 'COALESCE(SUM(room.store_unread_count), 0)',
+      'total',
+    );
+
+    if (role === 'customer') {
+      query.where('room.customer_id = :userId', { userId });
+    } else {
+      query.where(
+        'room.store_id IN (SELECT id FROM stores WHERE owner_id = :userId)',
+        { userId },
+      );
+    }
+
+    const row = await query.getRawOne<{ total: string }>();
+    return Number(row?.total ?? 0);
   }
 
   /**

@@ -14,6 +14,15 @@ export class RealtimeService {
   }
 
   /**
+   * Emitir um evento para uma sala arbitrária (ex.: store:{id}, user:{id})
+   */
+  emitToRoom(room: string, event: string, payload: any) {
+    if (!this.io) return;
+
+    this.io.to(room).emit(event, payload);
+  }
+
+  /**
    * Notificar mudança de status da entrega (cliente acompanha em tempo real)
    */
   emitDeliveryUpdate(delivery: any) {

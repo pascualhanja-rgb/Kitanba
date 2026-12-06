@@ -141,6 +141,8 @@ export class AdvertisementsService {
       ? sanitizeHtml(createAdDto.title)
       : adPlan.name;
 
+    // createAdDto.end_date é intencionalmente ignorado: a data final é sempre
+    // start_date + duração do plano, nunca definida pelo cliente.
     const durationDays = adPlan.duration_days || 14;
     const startDate = new Date(createAdDto.start_date);
     const endDate = new Date(startDate);

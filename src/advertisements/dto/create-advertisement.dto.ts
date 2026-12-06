@@ -94,6 +94,21 @@ export class CreateAdvertisementDto {
   @IsNotEmpty()
   start_date!: string;
 
+  /**
+   * Aceite apenas para compatibilidade com o frontend: a data final real é
+   * calculada no servidor a partir de start_date + duration_days do plano.
+   * Ver AdvertisementsService.create().
+   */
+  @ApiPropertyOptional({
+    example: '2026-12-27T00:00:00.000Z',
+    description:
+      'Data de fim opcional (ignorada: a data final real é calculada pela duração do plano)',
+  })
+  @Transform(emptyToUndefined)
+  @IsOptional()
+  @IsDateString({}, { message: 'end_date deve ser uma data válida em formato ISO 8601' })
+  end_date?: string;
+
   @ApiPropertyOptional({
     example: true,
     description: 'Indica se o anúncio é em formato Reels (vídeo vertical)',

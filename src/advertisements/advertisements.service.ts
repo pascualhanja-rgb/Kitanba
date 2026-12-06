@@ -156,6 +156,7 @@ export class AdvertisementsService {
       start_date: startDate,
       end_date: endDate,
       status: 'pending_approval',
+      is_reels: createAdDto.is_reels ?? false,
     });
 
     const saved = await this.adRepository.save(ad);

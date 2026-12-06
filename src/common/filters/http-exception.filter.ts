@@ -22,10 +22,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // Campos extra da resposta da exceção (ex.: { error: 'Bad Request' }),
     // para o frontend conseguir interpretar os erros de validação.
     let extra: Record<string, unknown> = {};
+    // Resposta crua da exceção (ValidationPipe inclui aqui a lista de erros),
+    // usada para log e para diagnosticar o campo que falhou.
+    let exceptionResponse: unknown;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
+      exceptionResponse = exception.getResponse();
 
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
@@ -41,15 +44,25 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     }
 
-    // Log detalhado apenas no server (nunca expor ao cliente)
+    // Log detalhado apenas no server, incluindo o payload real da exceção
+    // (ex.: campos que falharam a validação do ValidationPipe).
+    const responseDetail =
+      exceptionResponse !== undefined
+        ? ` | Response: ${JSON.stringify(exceptionResponse)}`
+        : '';
     this.logger.error(
-      `[${request.method}] ${request.url} - Status: ${status}`,
+      `[${request.method}] ${request.url} - Status: ${status}${responseDetail}`,
       exception instanceof Error ? exception.stack : 'Unknown error',
     );
 
     // Segurança: Nunca expor stack trace ou detalhes internos ao cliente
     const errorResponse = {
       ...extra,
+      // Expõe os erros reais do ValidationPipe (campos inválidos/extras).
+      // Nunca para erros 500, onde os detalhes internos ficam só no log.
+      ...(exceptionResponse !== undefined && status < 500
+        ? { details: exceptionResponse }
+        : {}),
       statusCode: status,
       message: Array.isArray(message) ? message : [message],
       timestamp: new Date().toISOString(),

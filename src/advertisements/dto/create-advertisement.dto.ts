@@ -6,6 +6,7 @@ import {
   MaxLength,
   IsUrl,
   IsDateString,
+  IsBoolean,
   Matches,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -25,6 +26,13 @@ const normalizeAdPlanId = ({ value }: { value: unknown }) =>
     : typeof value === 'string'
       ? value.trim()
       : value;
+
+const normalizeBoolean = ({ value }: { value: unknown }) => {
+  if (typeof value === 'boolean') return value;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+};
 
 export class CreateAdvertisementDto {
   @ApiProperty({
@@ -53,6 +61,7 @@ export class CreateAdvertisementDto {
     example: 'Promoção de Verão - 50% OFF',
     description: 'Título do anúncio',
   })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(150)
@@ -80,7 +89,17 @@ export class CreateAdvertisementDto {
     example: '2026-10-01T00:00:00.000Z',
     description: 'Data de início do anúncio (formato ISO 8601)',
   })
+  @Transform(emptyToUndefined)
   @IsDateString({}, { message: 'start_date deve ser uma data válida em formato ISO 8601' })
   @IsNotEmpty()
   start_date!: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Indica se o anúncio é em formato Reels (vídeo vertical)',
+  })
+  @Transform(normalizeBoolean)
+  @IsOptional()
+  @IsBoolean({ message: 'is_reels deve ser um booleano' })
+  is_reels?: boolean;
 }
